@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070b12" />
+  <title>JARVIS Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #0d1420;
+      --panel-2: #111b2b;
+      --line: #1e324a;
+      --text: #e6f0ff;
+      --muted: #7f97b5;
+      --accent: #22d3ee;
+      --accent-soft: rgba(34, 211, 238, 0.14);
+      --green: #34d399;
+      --red: #fb7185;
+      --amber: #fbbf24;
+    }
+
+    body[data-palette="amber"] {
+      --accent: #fbbf24;
+      --accent-soft: rgba(251, 191, 36, 0.15);
+      --line: #3a2e1b;
+    }
+
+    body[data-palette="red"] {
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.16);
+      --line: #472127;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      background: radial-gradient(circle at 50% 0%, var(--accent-soft), transparent 45%), var(--bg);
+      color: var(--text);
+      padding: calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+      min-height: 100vh;
+    }
+
+    /* Splash screen JARVIS */
+    .splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 50%, var(--accent-soft), var(--bg) 68%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      cursor: pointer;
+      transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+    }
+
+    .splash.hide {
+      opacity: 0;
+      transform: scale(1.12);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-ring {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      border: 1.5px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 0 36px var(--accent-soft);
+      animation: splashPulse 1.3s ease-in-out infinite alternate;
+    }
+
+    .splash-ring::before {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: var(--accent);
+      border-right-color: var(--accent);
+      animation: jarvisSpin 1.15s linear infinite;
+    }
+
+    .splash-core {
+      width: 98px;
+      height: 98px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      background: var(--panel);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .splash-core img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .splash-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      color: var(--accent);
+    }
+
+    .splash-sub {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    @keyframes jarvisSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes splashPulse {
+      from { transform: scale(0.96); }
+      to { transform: scale(1.03); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash, .splash-ring, .splash-ring::before {
+        animation: none !important;
+        transition: opacity 0.15s linear !important;
+      }
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+
+    .jarvis-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 18px var(--accent-soft);
+      overflow: hidden;
+    }
+
+    .jarvis-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-title { font-size: 20px; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); line-height: 1.15; }
+    .brand-greeting { font-size: 13px; color: var(--text); margin-top: 3px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .btn.active, .btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .status { font-size: 11px; color: var(--muted); padding-left: 6px; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; position: relative; }
+    .kpi::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); opacity: 0.7; }
+    .kpi-label { font-size: 10px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+    .kpi-val { font-size: 20px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    .main-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--line); padding: 14px; grid-column: span 6; }
+    .card.span-12 { grid-column: span 12; }
+    .card.span-7 { grid-column: span 7; }
+    .card.span-5 { grid-column: span 5; }
+
+    @media (max-width: 980px) {
+      .card, .card.span-12, .card.span-7, .card.span-5 { grid-column: span 12; }
+    }
+
+    .card-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 12px; }
+    .card-title { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+
+    .week-grid { display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 8px; overflow-x: auto; }
+    .day-col { background: var(--panel-2); border: 1px solid var(--line); padding: 8px; min-height: 130px; }
+    .day-head { font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .event-chip { font-size: 11px; padding: 5px 6px; margin-bottom: 6px; border-left: 3px solid var(--accent); background: rgba(255, 255, 255, 0.03); line-height: 1.3; }
+    .event-time { font-size: 10px; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid rgba(30, 50, 74, 0.65); vertical-align: top; }
+    th { color: var(--muted); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+    .badge { display: inline-block; padding: 2px 7px; font-size: 10px; font-weight: 700; border: 1px solid currentColor; text-transform: uppercase; }
+    .green { color: var(--green); }
+    .red { color: var(--red); }
+    .amber { color: var(--amber); }
+    .accent { color: var(--accent); }
+    .muted { color: var(--muted); }
+
+    .report-box { max-height: 300px; overflow-y: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.55; color: #c8daf0; background: var(--panel-2); border: 1px solid var(--line); padding: 12px; }
+    .patrimonio-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .mini-box { background: var(--panel-2); border: 1px solid var(--line); padding: 10px; }
+    .empty { color: var(--muted); font-size: 12px; margin: 0; }
+  </style>
+</head>
+<body data-palette="cyan">
+  <div class="splash" id="splashScreen" role="button" tabindex="0" aria-label="Avvia JARVIS">
+    <div class="splash-ring">
+      <div class="splash-core">
+        <!-- Se carichi jarvis.png su GitHub, sostituisci l'SVG con <img src="jarvis.png" alt="JARVIS"> -->
+        <svg viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)" stroke-dasharray="10 5" />
+          <circle cx="32" cy="32" r="14" fill="none" stroke="currentColor" stroke-width="2.5" style="color:var(--accent)" />
+          <circle cx="32" cy="32" r="5" style="fill:var(--accent)" />
+        </svg>
+      </div>
+    </div>
+    <div class="splash-title">JARVIS</div>
+    <div class="splash-sub">Inizializzazione · Tocca per saltare</div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="jarvis-avatar" title="JARVIS">
+        <svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)" stroke-dasharray="10 5" />
+          <circle cx="32" cy="32" r="14" fill="none" stroke="currentColor" stroke-width="2.5" style="color:var(--accent)" />
+          <circle cx="32" cy="32" r="5" style="fill:var(--accent)" />
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">JARVIS</div>
+        <div class="brand-greeting">Buongiorno Mark, come procede oggi?</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn active" data-set-palette="cyan">Cyan</button>
+      <button class="btn" data-set-palette="amber">Amber</button>
+      <button class="btn" data-set-palette="red">Red</button>
+      <button class="btn" id="refreshBtn">Refresh</button>
+      <span class="status" id="status">In attesa...</span>
+    </div>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Entrate (ultimo mese)</div>
+      <div class="kpi-val green" id="kpiEntrate">€ 0.00</div>
+      <div class="kpi-sub" id="kpiMeseRef">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Uscite (ultimo mese)</div>
+      <div class="kpi-val red" id="kpiUscite">€ 0.00</div>
+      <div class="kpi-sub">Movimenti registrati</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Saldo netto mese</div>
+      <div class="kpi-val accent" id="kpiSaldo">€ 0.00</div>
+      <div class="kpi-sub">Entrate - Uscite</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Patrimonio totale</div>
+      <div class="kpi-val" id="kpiPatrimonio">€ 0.00</div>
+      <div class="kpi-sub" id="kpiPatrimonioSub">Da tab Patrimonio</div>
+    </div>
+  </section>
+
+  <main class="main-grid">
+    <section class="card span-12">
+      <div class="card-head">
+        <span class="card-title">Settimana Calendar (prossimi 7 giorni)</span>
+        <span class="muted" style="font-size:11px" id="weekRange">—</span>
+      </div>
+      <div class="week-grid" id="weekGrid"></div>
+    </section>
+
+    <section class="card span-7">
+      <div class="card-head">
+        <span class="card-title">Bilancio Mensile (Entrate vs Uscite)</span>
+        <span class="muted" style="font-size:11px">Chart.js</span>
+      </div>
+      <canvas id="cashflowChart" height="125"></canvas>
+    </section>
+
+    <section class="card span-5">
+      <div class="card-head">
+        <span class="card-title">Snapshot Patrimonio</span>
+        <span class="muted" style="font-size:11px" id="patrimonioDate">—</span>
+      </div>
+      <div id="patrimonioBox"></div>
+    </section>
+
+    <section class="card span-6">
+      <div class="card-head">
+        <span class="card-title">Analisi Azioni</span>
+        <span class="muted" style="font-size:11px">Ultime 10</span>
+      </div>
+      <div id="analisiBox"></div>
+    </section>
+
+    <section class="card span-6">
+      <div class="card-head">
+        <span class="card-title">Market Analyst (ultimo report)</span>
+        <span class="muted" style="font-size:11px" id="marketDate">—</span>
+      </div>
+      <div id="marketBox"></div>
+    </section>
+
+    <section class="card span-12">
+      <div class="card-head">
+        <span class="card-title">Ultimi Movimenti Contabilità</span>
+        <span class="muted" style="font-size:11px">Tab Contabilita</span>
+      </div>
+      <div id="contabilitaBox"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwc9flpNRH_RnQGX0pTenAn7W0SPLT_lOj2GgChb5dVIgjyKTHpb5PnVuqaEp2Xejk/exec";
+
+    const CATEGORY_COLORS = {
+      "palestra": "#f97316",
+      "ripetizioni": "#eab308",
+      "impegni personali": "#22c55e",
+      "personale": "#22c55e",
+      "università": "#3b82f6",
+      "universita": "#3b82f6"
+    };
+    const DEFAULT_CATEGORY_COLOR = "#ef4444";
+
+    let chartInstance = null;
+    let lastSyncMs = 0;
+
+    function dismissSplash() {
+      const el = document.getElementById("splashScreen");
+      if (el) el.classList.add("hide");
+    }
+
+        function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+    function toNum(v) {
+      if (typeof v === "number") return isFinite(v) ? v : 0;
+      const cleaned = String(v ?? "").replace(/€/g, "").replace(/\s/g, "").replace(",", ".");
+      const n = parseFloat(cleaned);
+      return isFinite(n) ? n : 0;
+    }
+
+    function normalizeMonth(v) {
+      const s = String(v ?? "").trim();
+      const m = s.match(/^(\d{4}-\d{2})/);
+      return m ? m[1] : s;
+    }
+
+    function localIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return y + "-" + m + "-" + day;
+    }
+
+    function fmtEur(n) {
+      return "€ " + Number(n || 0).toLocaleString("it-IT", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function getCategoryColor(cat) {
+      const key = String(cat || "").trim().toLowerCase();
+      return CATEGORY_COLORS[key] || DEFAULT_CATEGORY_COLOR;
+    }
+
+    function renderKpis(contabilita, patrimonio) {
+      const rows = Array.isArray(contabilita) ? contabilita : [];
+      const months = rows.map(function(r) { return normalizeMonth(r.mese); }).filter(Boolean).sort();
+      const lastMonth = months[months.length - 1] || "";
+
+      const monthRows = lastMonth ? rows.filter(function(r) { return normalizeMonth(r.mese) === lastMonth; }) : rows;
+      let entrate = 0, uscite = 0;
+      monthRows.forEach(function(r) {
+        const tipo = String(r.tipo || "").toLowerCase();
+        const amt = Math.abs(toNum(r.importo));
+        if (tipo.indexOf("entr") !== -1) entrate += amt;
+        else if (tipo.indexOf("spes") !== -1 || tipo.indexOf("uscit") !== -1) uscite += amt;
+      });
+
+      const saldo = entrate - uscite;
+      document.getElementById("kpiMeseRef").textContent = lastMonth ? "Mese: " + lastMonth : "Nessun mese";
+      document.getElementById("kpiEntrate").textContent = fmtEur(entrate);
+      document.getElementById("kpiUscite").textContent = fmtEur(uscite);
+      const saldoEl = document.getElementById("kpiSaldo");
+      saldoEl.textContent = fmtEur(saldo);
+      saldoEl.className = "kpi-val " + (saldo >= 0 ? "green" : "red");
+
+      const pRows = Array.isArray(patrimonio) ? patrimonio : [];
+      const lastP = pRows[pRows.length - 1];
+      const pBox = document.getElementById("patrimonioBox");
+      const pDate = document.getElementById("patrimonioDate");
+
+      if (lastP) {
+        const liq = toNum(lastP.liquidita_eur);
+        const inv = toNum(lastP.investimenti_eur);
+        const deb = toNum(lastP.debiti_eur);
+        const tot = liq + inv - deb;
+        document.getElementById("kpiPatrimonio").textContent = fmtEur(tot);
+        document.getElementById("kpiPatrimonioSub").textContent = "Liquidita + Investimenti - Debiti";
+        pDate.textContent = lastP.data_aggiornamento || "—";
+        pBox.innerHTML =
+          '<div class="patrimonio-row">' +
+            '<div class="mini-box"><div class="kpi-label">Liquidità</div><div class="kpi-val accent" style="font-size:15px">' + fmtEur(liq) + '</div></div>' +
+            '<div class="mini-box"><div class="kpi-label">Investimenti</div><div class="kpi-val green" style="font-size:15px">' + fmtEur(inv) + '</div></div>' +
+            '<div class="mini-box"><div class="kpi-label">Debiti</div><div class="kpi-val red" style="font-size:15px">' + fmtEur(deb) + '</div></div>' +
+          '</div>' +
+          '<p class="empty" style="margin-top:10px">' + escapeHtml(lastP.note || "Nessuna nota.") + '</p>';
+      } else {
+        let allNet = 0;
+        rows.forEach(function(r) {
+          const tipo = String(r.tipo || "").toLowerCase();
+          const amt = Math.abs(toNum(r.importo));
+          allNet += tipo.indexOf("entr") !== -1 ? amt : -amt;
+        });
+        document.getElementById("kpiPatrimonio").textContent = fmtEur(allNet);
+        document.getElementById("kpiPatrimonioSub").textContent = "Fallback: saldo netto storico";
+        pDate.textContent = "Fallback";
+        pBox.innerHTML = '<p class="empty">Aggiungi una riga in <strong>Patrimonio</strong> su JARVIS_DB per separare liquidità, investimenti e debiti.</p>';
+      }
+    }
+
+    function renderCashflowChart(contabilita) {
+      const rows = Array.isArray(contabilita) ? contabilita : [];
+      const map = {};
+      rows.forEach(function(r) {
+        const m = normalizeMonth(r.mese) || "n/d";
+        if (!map[m]) map[m] = { entrate: 0, uscite: 0 };
+        const tipo = String(r.tipo || "").toLowerCase();
+        const amt = Math.abs(toNum(r.importo));
+        if (tipo.indexOf("entr") !== -1) map[m].entrate += amt;
+        else if (tipo.indexOf("spes") !== -1 || tipo.indexOf("uscit") !== -1) map[m].uscite += amt;
+      });
+
+      const labels = Object.keys(map).sort();
+      const entrateData = labels.map(function(k) { return map[k].entrate; });
+      const usciteData = labels.map(function(k) { return map[k].uscite; });
+
+      const ctx = document.getElementById("cashflowChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [
+            { label: "Entrate", data: entrateData, backgroundColor: "rgba(52, 211, 153, 0.55)", borderColor: "#34d399", borderWidth: 1 },
+            { label: "Uscite", data: usciteData, backgroundColor: "rgba(251, 113, 133, 0.55)", borderColor: "#fb7185", borderWidth: 1 }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#cbd5e1", font: { family: "monospace", size: 11 } } } },
+          scales: {
+            x: { ticks: { color: "#7f97b5" }, grid: { color: "rgba(30,50,74,0.4)" } },
+            y: { ticks: { color: "#7f97b5" }, grid: { color: "rgba(30,50,74,0.4)" } }
+          }
+        }
+      });
+    }
+
+    function renderWeek(impegni) {
+      const rows = Array.isArray(impegni) ? impegni : [];
+      const grid = document.getElementById("weekGrid");
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const days = Array.from({ length: 7 }, function(_, i) {
+        const d = new Date(today);
+        d.setDate(today.getDate() + i);
+        return { date: d, iso: localIsoDate(d) };
+      });
+
+      document.getElementById("weekRange").textContent = days[0].iso + " -> " + days[6].iso;
+
+      grid.innerHTML = days.map(function(day) {
+        const dayEvents = rows.filter(function(ev) { return String(ev.data_evento || "").indexOf(day.iso) === 0; });
+        const label = day.date.toLocaleDateString("it-IT", { weekday: "short", day: "2-digit" });
+        const chips = dayEvents.length
+          ? dayEvents.map(function(ev) {
+              const color = getCategoryColor(ev.categoria);
+              return '<div class="event-chip" style="border-left-color:' + color + '">' +
+                '<div class="event-time">' + escapeHtml(ev.ora_inizio || "") + ' · <span style="color:' + color + '">' + escapeHtml(ev.categoria || "Altro") + '</span></div>' +
+                '<div>' + escapeHtml(ev.titolo || "") + '</div>' +
+              '</div>';
+            }).join("")
+          : '<p class="empty">Libero</p>';
+        return '<div class="day-col"><div class="day-head"><span>' + escapeHtml(label) + '</span><span>' + day.iso.slice(5) + '</span></div>' + chips + '</div>';
+      }).join("");
+    }
+
+    function renderTable(rows, cols, formatter) {
+      if (!rows || !rows.length) return '<p class="empty">Nessun dato presente.</p>';
+      const head = cols.map(function(c) { return '<th>' + escapeHtml(c) + '</th>'; }).join("");
+      const body = rows.slice(-10).reverse().map(function(r) {
+        return '<tr>' + cols.map(function(c) {
+          return '<td>' + (formatter ? formatter(c, r[c]) : escapeHtml(r[c])) + '</td>';
+        }).join("") + '</tr>';
+      }).join("");
+      return '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
+    }
+
+    function formatGeneric(col, val) {
+      const safe = escapeHtml(val ?? "");
+      const low = String(val ?? "").toLowerCase();
+      if (col === "ticker") return '<span class="accent" style="font-weight:700">' + safe + '</span>';
+      if (col === "mese") return '<span>' + escapeHtml(normalizeMonth(val)) + '</span>';
+      if (col === "giudizio_finale" || col === "tipo") {
+        let cls = "accent";
+        if (low.indexOf("interess") !== -1 || low.indexOf("entr") !== -1 || low.indexOf("ottim") !== -1) cls = "green";
+        else if (low.indexOf("cost") !== -1 || low.indexOf("spes") !== -1 || low.indexOf("caro") !== -1) cls = "red";
+        else if (low.indexOf("monitor") !== -1 || low.indexOf("neutr") !== -1) cls = "amber";
+        return '<span class="badge ' + cls + '">' + safe + '</span>';
+      }
+      if (col === "importo") return '<span>' + fmtEur(toNum(val)) + '</span>';
+      return safe;
+    }
+
+    async function loadDashboard() {
+      const status = document.getElementById("status");
+      status.textContent = "Sincronizzazione...";
+      try {
+        const res = await fetch(API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const payload = await res.json();
+        const d = payload.data || {};
+
+        const analisiRows = d.Analisi_azioni || d.Analisi_Azioni || [];
+        const marketRows = d.Market_analyst || d.Market_Analyst || [];
+        const contabRows = d.Contabilita || [];
+        const impegniRows = d.Impegni_calendario || d.Impegni_Calendario || [];
+        const patrimonioRows = d.Patrimonio || [];
+
+        lastSyncMs = Date.now();
+        status.textContent = "SYNC OK · " + (payload.updated_at || "n/d");
+        renderKpis(contabRows, patrimonioRows);
+        renderCashflowChart(contabRows);
+        renderWeek(impegniRows);
+
+        document.getElementById("analisiBox").innerHTML = renderTable(
+          analisiRows,
+          ["ticker", "prezzo_corrente", "valutazione", "giudizio_finale"],
+          formatGeneric
+        );
+
+        const lastReport = marketRows.slice(-1)[0];
+        document.getElementById("marketDate").textContent = lastReport && lastReport.data_report ? lastReport.data_report : "—";
+        document.getElementById("marketBox").innerHTML = lastReport
+          ? '<div class="report-box">' + escapeHtml(lastReport.descrizione || "") + '</div>'
+          : '<p class="empty">Nessun report presente.</p>';
+
+        document.getElementById("contabilitaBox").innerHTML = renderTable(
+          contabRows,
+          ["data", "mese", "tipo", "importo", "descrizione"],
+          formatGeneric
+        );
+      } catch (err) {
+        status.textContent = "ERRORE: " + err.message;
+      }
+    }
+
+    document.querySelectorAll("[data-set-palette]").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        const p = btn.dataset.setPalette;
+        document.body.dataset.palette = p;
+        document.querySelectorAll("[data-set-palette]").forEach(function(b) { b.classList.toggle("active", b === btn); });
+        loadDashboard();
+      });
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+
+    const splashEl = document.getElementById("splashScreen");
+    splashEl.addEventListener("click", dismissSplash);
+    splashEl.addEventListener("keydown", function(e) {
+      if (e.key === "Enter" || e.key === " ") dismissSplash();
+    });
+
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "visible" && Date.now() - lastSyncMs > 60000) {
+        loadDashboard();
+      }
+    });
+
+    window.addEventListener("load", function() {
+      setTimeout(dismissSplash, 1250);
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>
